@@ -6,7 +6,7 @@
 DESKTOP-xxx\\Administrator）当 employee_id 直接 INSERT，同一个真实员工经常被拆成 2~3 行。
 
 策略：
-  - 仅处理 email 非空且去除空白后一致的分组。
+  - 仅处理 email 非空，或 employee_id 本身像邮箱地址的分组。
   - 同组内按以下优先级选 canonical：
       1) 有 password_hash（即真实注册过）
       2) employee_id 不像邮箱、不像 32hex 机器指纹（多半是真员工号 e.g. "10034"）
@@ -34,7 +34,7 @@ _ROOT = Path(__file__).resolve().parent.parent
 if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
 from app.models import User
@@ -76,6 +76,23 @@ def _pick_canonical(group: list[User]) -> User:
     return sorted(group, key=score)[0]
 
 
+def _merge_group_key(user: User) -> str | None:
+    """把同一人的邮箱形态记录聚到同一组。
+
+    既包括 users.email 已写入邮箱的正式账号，
+    也包括早期匿名上报创建出来、把邮箱塞进 employee_id 的占位行。
+    """
+    email = (user.email or "").strip().casefold()
+    if email:
+        return f"email:{email}"
+
+    employee_id = (user.employee_id or "").strip().casefold()
+    if _looks_like_email(employee_id):
+        return f"email:{employee_id}"
+
+    return None
+
+
 async def run(dry_run: bool) -> None:
     db_url = os.environ.get("DATABASE_URL")
     if not db_url:
@@ -88,13 +105,18 @@ async def run(dry_run: bool) -> None:
     async with Session() as session:
         rows = (
             await session.execute(
-                select(User).where(User.email.is_not(None), func.trim(User.email) != "")
+                select(User).where(
+                    or_(
+                        func.coalesce(func.trim(User.email), "") != "",
+                        func.coalesce(func.trim(User.employee_id), "").like("%@%"),
+                    )
+                )
             )
         ).scalars().all()
 
         groups: dict[str, list[User]] = defaultdict(list)
         for u in rows:
-            key = (u.email or "").strip().casefold()
+            key = _merge_group_key(u)
             if key:
                 groups[key].append(u)
 

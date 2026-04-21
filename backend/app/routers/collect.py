@@ -864,6 +864,20 @@ async def client_heartbeat(
     except IdentityConflictError as exc:
         _raise_identity_conflict(exc)
 
+    effective_user_id = normalized_user_id
+    effective_user_name = normalized_user_name
+    effective_department = normalized_department
+
+    if resolved_user_id is not None:
+        resolved_user = await db.get(User, resolved_user_id)
+        if resolved_user is not None:
+            effective_user_id = (resolved_user.employee_id or normalized_user_id).strip() or normalized_user_id
+            effective_user_name = (resolved_user.name or normalized_user_name).strip() or normalized_user_name
+            if resolved_user.department_id:
+                dept = await db.get(Department, resolved_user.department_id)
+                if dept and dept.name.strip():
+                    effective_department = dept.name.strip()
+
     if resolved_user_id is None:
         # 心跳 user_id 不是邮箱也无法归并到已注册账号 → 不创建 users 行，
         # 但仍记录 client 在线状态，方便管理员看到设备存在并引导用户去 wizard 注册。
@@ -887,18 +901,18 @@ async def client_heartbeat(
                 last_seen=datetime.now(timezone.utc),
                 ip_address=ip,
                 version=data.version,
-                user_name=normalized_user_name,
-                user_id=normalized_user_id,
-                department=normalized_department,
+                user_name=effective_user_name,
+                user_id=effective_user_id,
+                department=effective_department,
                 hostname=data.hostname,
             )
         )
     else:
         client = Client(
             client_id=data.client_id,
-            user_name=normalized_user_name,
-            user_id=normalized_user_id,
-            department=normalized_department,
+            user_name=effective_user_name,
+            user_id=effective_user_id,
+            department=effective_department,
             hostname=data.hostname,
             ip_address=ip,
             version=data.version,

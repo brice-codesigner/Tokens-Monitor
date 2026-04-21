@@ -8,12 +8,21 @@
 
 from __future__ import annotations
 
+import importlib.util
+from pathlib import Path
+
 import pytest
 import pytest_asyncio
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
-from app.models import Base, Department, User
+from app.models import Base, Client, Department, User
 from app.routers import collect as collect_module
+
+_SCRIPT_PATH = Path(__file__).resolve().parent.parent / "scripts" / "merge_users_by_email.py"
+_SCRIPT_SPEC = importlib.util.spec_from_file_location("merge_users_by_email", _SCRIPT_PATH)
+assert _SCRIPT_SPEC and _SCRIPT_SPEC.loader
+script = importlib.util.module_from_spec(_SCRIPT_SPEC)
+_SCRIPT_SPEC.loader.exec_module(script)
 
 
 @pytest_asyncio.fixture
@@ -36,13 +45,21 @@ async def _seed_registered_user(
     employee_id: str,
     name: str,
     email: str | None,
+    department: str | None = None,
     has_password: bool = True,
 ) -> User:
+    department_id = None
+    if department:
+        dept = Department(name=department)
+        s.add(dept)
+        await s.flush()
+        department_id = dept.id
     u = User(
         employee_id=employee_id,
         name=name,
         email=email,
         password_hash="$2b$12$x" if has_password else None,
+        department_id=department_id,
         is_active=True,
     )
     s.add(u)
@@ -68,6 +85,12 @@ async def test_email_alias_merges_into_registered_account(session: AsyncSession)
     from sqlalchemy import func, select
     n = (await session.execute(select(func.count()).select_from(User))).scalar_one()
     assert n == 1, f"users 表应仍只有 1 行，实际 {n}"
+
+
+def test_merge_group_key_matches_email_alias_row():
+    real = User(employee_id="10034", name="王栋", email="wangdong@otw.cn")
+    placeholder = User(employee_id="wangdong@otw.cn", name="王栋", email=None)
+    assert script._merge_group_key(real) == script._merge_group_key(placeholder)
 
 
 @pytest.mark.asyncio
@@ -245,3 +268,32 @@ async def test_strict_desktop_admin_alias_dropped(session: AsyncSession):
     await session.commit()
     assert resolved is None
 
+
+@pytest.mark.asyncio
+async def test_heartbeat_uses_canonical_identity_for_clients(session: AsyncSession):
+    await _seed_registered_user(
+        session,
+        employee_id="10034",
+        name="王栋",
+        email="wangdong@otw.cn",
+        department="研发",
+    )
+
+    data = collect_module.ClientHeartbeatIn(
+        client_id="client-1",
+        user_name="王栋",
+        user_id="wangdong@otw.cn",
+        department=None,
+        hostname="HOST-1",
+        version="1.0",
+    )
+    request = type("Req", (), {"client": type("ClientInfo", (), {"host": "127.0.0.1"})()})()
+
+    result = await collect_module.client_heartbeat(data, request, session)
+    assert result["status"] == "ok"
+
+    from sqlalchemy import select
+    client = (await session.execute(select(Client).where(Client.client_id == "client-1"))).scalar_one()
+    assert client.user_id == "10034"
+    assert client.user_name == "王栋"
+    assert client.department == "研发"

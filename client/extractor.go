@@ -154,6 +154,14 @@ func deepExtractUsageOpenAIStyle(root map[string]interface{}, modelHint string) 
 					if ct == 0 {
 						ct = toInt(um["output_tokens"])
 					}
+					tt := toInt(um["total_tokens"])
+					// Responses API / 新一代 OpenAI 接口的 snake_case 命名
+					if pt == 0 {
+						pt = toInt(um["input_tokens"])
+					}
+					if ct == 0 {
+						ct = toInt(um["output_tokens"])
+					}
 					if tt == 0 {
 						tt = pt + ct
 					}
