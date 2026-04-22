@@ -45,6 +45,7 @@ async def main() -> None:
                 TokenUsageLog.id,
                 TokenUsageLog.model_name,
                 TokenUsageLog.input_tokens,
+                TokenUsageLog.cached_tokens,
                 TokenUsageLog.output_tokens,
                 TokenUsageLog.total_tokens,
                 local_day.label("local_day"),
@@ -57,10 +58,11 @@ async def main() -> None:
         affected_dates: set[date] = set()
         updated = 0
         for row in result.all():
+            billable_input = int(row.input_tokens or 0) + int(row.cached_tokens or 0)
             recalculated_usd = calc_cost_usd(
                 pricing,
                 row.model_name,
-                int(row.input_tokens or 0),
+                billable_input,
                 int(row.output_tokens or 0),
                 int(row.total_tokens or 0),
                 provider=TARGET_PROVIDER,

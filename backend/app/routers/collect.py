@@ -40,6 +40,7 @@ class UsageRecordIn(BaseModel):
     model: str
     vendor: str
     prompt_tokens: int = 0
+    cached_tokens: int = 0
     completion_tokens: int = 0
     total_tokens: int = 0
     request_time: str
@@ -75,6 +76,7 @@ class MyDailyUsagePoint(BaseModel):
     date: str
     total_tokens: int
     input_tokens: int
+    cached_tokens: int
     output_tokens: int
     cost_usd: float
     cost_cny: float
@@ -699,7 +701,7 @@ async def collect_usage(
             cost_usd = calc_cost_usd(
                 pricing,
                 rec.model,
-                rec.prompt_tokens,
+                rec.prompt_tokens + rec.cached_tokens,
                 rec.completion_tokens,
                 rec.total_tokens,
                 provider=provider_key,
@@ -724,6 +726,7 @@ async def collect_usage(
             source_app=source_app_value,
             endpoint=(rec.endpoint or "").strip() or None,
             input_tokens=rec.prompt_tokens,
+            cached_tokens=rec.cached_tokens,
             output_tokens=rec.completion_tokens,
             total_tokens=rec.total_tokens,
             request_count=1,
@@ -821,6 +824,7 @@ async def collect_tokscale_usage(
                 source_app=source_app,
                 endpoint=None,
                 input_tokens=_tokscale_input_tokens(client_contrib.tokens),
+                cached_tokens=0,
                 output_tokens=_tokscale_output_tokens(client_contrib.tokens),
                 total_tokens=total_tokens,
                 request_count=request_count,
@@ -1033,6 +1037,7 @@ async def get_my_daily_usage(
             local_day.label("d"),
             func.coalesce(func.sum(TokenUsageLog.total_tokens), 0),
             func.coalesce(func.sum(TokenUsageLog.input_tokens), 0),
+            func.coalesce(func.sum(TokenUsageLog.cached_tokens), 0),
             func.coalesce(func.sum(TokenUsageLog.output_tokens), 0),
             func.coalesce(func.sum(case((TokenUsageLog.source == ESTIMATE_SOURCE, 0), else_=TokenUsageLog.cost_usd)), 0),
             func.coalesce(func.sum(case((TokenUsageLog.source == ESTIMATE_SOURCE, 0), else_=TokenUsageLog.cost_cny)), 0),
@@ -1062,7 +1067,7 @@ async def get_my_daily_usage(
     estimated_requests = 0
 
     for row in result.all():
-        day, day_total_tokens, input_tokens, output_tokens, cost_usd, cost_cny, requests, day_estimated_tokens, day_estimated_requests = row
+        day, day_total_tokens, input_tokens, cached_tokens, output_tokens, cost_usd, cost_cny, requests, day_estimated_tokens, day_estimated_requests = row
         day_total_tokens = int(day_total_tokens or 0)
         day_requests = int(requests or 0)
         day_estimated_tokens = int(day_estimated_tokens or 0)
@@ -1074,6 +1079,7 @@ async def get_my_daily_usage(
             date=day.isoformat(),
             total_tokens=day_total_tokens,
             input_tokens=int(input_tokens or 0),
+            cached_tokens=int(cached_tokens or 0),
             output_tokens=int(output_tokens or 0),
             cost_usd=round(float(cost_usd or 0), 6),
             cost_cny=round(float(cost_cny or 0), 4),

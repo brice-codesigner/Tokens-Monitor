@@ -28,6 +28,7 @@ class TrendPoint(BaseModel):
     date: str
     total_tokens: int
     input_tokens: int
+    cached_tokens: int
     output_tokens: int
     cost_cny: float
     requests: int
@@ -91,6 +92,7 @@ class UsageLogItem(BaseModel):
     provider: str
     endpoint: str | None = None
     input_tokens: int
+    cached_tokens: int
     output_tokens: int
     total_tokens: int
     cost_cny: float

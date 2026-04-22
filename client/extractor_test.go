@@ -121,9 +121,9 @@ func TestInferModelHintFromExpandedFamilies(t *testing.T) {
 // Codex CLI / 新一代 OpenAI Responses API：usage 用 input_tokens / output_tokens 命名，
 // 而且常嵌在 response.usage 下。旧版只认 prompt_tokens/completion_tokens 的 extractor 会抽不到。
 func TestExtractOpenAIResponsesAPIUsage(t *testing.T) {
-	const j = `{"id":"resp_1","model":"gpt-5","object":"response","usage":{"input_tokens":120,"output_tokens":80,"total_tokens":200}}`
+	const j = `{"id":"resp_1","model":"gpt-5","object":"response","usage":{"input_tokens":120,"output_tokens":80,"total_tokens":200,"input_tokens_details":{"cached_tokens":40}}}`
 	u := ExtractUsage("openai", []byte(j))
-	if u == nil || u.PromptTokens != 120 || u.CompletionTokens != 80 || u.TotalTokens != 200 {
+	if u == nil || u.PromptTokens != 80 || u.CompletionTokens != 80 || u.CachedTokens != 40 || u.TotalTokens != 200 {
 		t.Fatalf("flat usage: got %+v", u)
 	}
 }

@@ -56,6 +56,7 @@ async def merge_daily_for_pair(session: AsyncSession, src_id: int, tgt_id: int) 
         if existing:
             existing.total_requests = int(existing.total_requests or 0) + int(r.total_requests or 0)
             existing.input_tokens = int(existing.input_tokens or 0) + int(r.input_tokens or 0)
+            existing.cached_tokens = int(existing.cached_tokens or 0) + int(r.cached_tokens or 0)
             existing.output_tokens = int(existing.output_tokens or 0) + int(r.output_tokens or 0)
             existing.total_tokens = int(existing.total_tokens or 0) + int(r.total_tokens or 0)
             existing.cost_usd = float(existing.cost_usd or 0) + float(r.cost_usd or 0)

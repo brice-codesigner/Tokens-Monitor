@@ -38,6 +38,7 @@ async def aggregate_daily(target_date: date | None = None):
                 TokenUsageLog.department_id,
                 func.coalesce(func.sum(TokenUsageLog.request_count), 0).label("total_requests"),
                 func.sum(TokenUsageLog.input_tokens).label("input_tokens"),
+                func.sum(TokenUsageLog.cached_tokens).label("cached_tokens"),
                 func.sum(TokenUsageLog.output_tokens).label("output_tokens"),
                 func.sum(TokenUsageLog.total_tokens).label("total_tokens"),
                 func.sum(TokenUsageLog.cost_usd).label("cost_usd"),
@@ -72,6 +73,7 @@ async def aggregate_daily(target_date: date | None = None):
                 provider=row.provider or "",
                 total_requests=row.total_requests,
                 input_tokens=int(row.input_tokens or 0),
+                cached_tokens=int(row.cached_tokens or 0),
                 output_tokens=int(row.output_tokens or 0),
                 total_tokens=int(row.total_tokens or 0),
                 cost_usd=float(row.cost_usd or 0),
@@ -81,6 +83,7 @@ async def aggregate_daily(target_date: date | None = None):
                 set_={
                     "total_requests": row.total_requests,
                     "input_tokens": int(row.input_tokens or 0),
+                    "cached_tokens": int(row.cached_tokens or 0),
                     "output_tokens": int(row.output_tokens or 0),
                     "total_tokens": int(row.total_tokens or 0),
                     "cost_usd": float(row.cost_usd or 0),

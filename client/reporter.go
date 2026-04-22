@@ -36,6 +36,7 @@ type UsageRecord struct {
 	Model            string  `json:"model"`
 	Endpoint         string  `json:"endpoint"`
 	PromptTokens     int     `json:"prompt_tokens"`
+	CachedTokens     int     `json:"cached_tokens,omitempty"`
 	CompletionTokens int     `json:"completion_tokens"`
 	TotalTokens      int     `json:"total_tokens"`
 	CostMultiplier   float64 `json:"cost_multiplier,omitempty"`

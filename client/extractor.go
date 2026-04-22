@@ -72,6 +72,7 @@ type UsageInfo struct {
 	Model            string
 	PromptTokens     int
 	CompletionTokens int
+	CachedTokens     int
 	TotalTokens      int
 }
 
@@ -154,14 +155,6 @@ func deepExtractUsageOpenAIStyle(root map[string]interface{}, modelHint string) 
 					if ct == 0 {
 						ct = toInt(um["output_tokens"])
 					}
-					tt := toInt(um["total_tokens"])
-					// Responses API / 新一代 OpenAI 接口的 snake_case 命名
-					if pt == 0 {
-						pt = toInt(um["input_tokens"])
-					}
-					if ct == 0 {
-						ct = toInt(um["output_tokens"])
-					}
 					if tt == 0 {
 						tt = pt + ct
 					}
@@ -170,8 +163,16 @@ func deepExtractUsageOpenAIStyle(root map[string]interface{}, modelHint string) 
 						if mm, ok := x["model"].(string); ok && mm != "" {
 							m = mm
 						}
+						cached := extractCachedTokens(um)
+						if cached > 0 {
+							if pt > cached {
+								pt -= cached
+							} else {
+								pt = 0
+							}
+						}
 						found = &UsageInfo{
-							Model: m, PromptTokens: pt, CompletionTokens: ct, TotalTokens: tt,
+							Model: m, PromptTokens: pt, CompletionTokens: ct, CachedTokens: cached, TotalTokens: tt,
 						}
 						return
 					}
@@ -188,6 +189,28 @@ func deepExtractUsageOpenAIStyle(root map[string]interface{}, modelHint string) 
 	}
 	walk(root)
 	return found
+}
+
+func extractCachedTokens(usage map[string]interface{}) int {
+	if usage == nil {
+		return 0
+	}
+	if v := toInt(usage["cached_tokens"]); v > 0 {
+		return v
+	}
+	for _, key := range []string{
+		"input_tokens_details",
+		"inputTokensDetails",
+		"prompt_tokens_details",
+		"promptTokensDetails",
+	} {
+		if details, ok := usage[key].(map[string]interface{}); ok {
+			if v := toInt(details["cached_tokens"]); v > 0 {
+				return v
+			}
+		}
+	}
+	return 0
 }
 
 // deepFindModel tries to locate model identifiers in nested payloads.
@@ -304,6 +327,14 @@ func extractOpenAI(resp map[string]interface{}, info *UsageInfo) *UsageInfo {
 	}
 	if info.TotalTokens == 0 {
 		info.TotalTokens = info.PromptTokens + info.CompletionTokens
+	}
+	info.CachedTokens = extractCachedTokens(usage)
+	if info.CachedTokens > 0 {
+		if info.PromptTokens > info.CachedTokens {
+			info.PromptTokens -= info.CachedTokens
+		} else {
+			info.PromptTokens = 0
+		}
 	}
 	return info
 }

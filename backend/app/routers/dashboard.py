@@ -186,6 +186,7 @@ async def get_trend(
             dt.label("d"),
             func.sum(TokenUsageLog.total_tokens),
             func.sum(TokenUsageLog.input_tokens),
+            func.sum(TokenUsageLog.cached_tokens),
             func.sum(TokenUsageLog.output_tokens),
             func.sum(_billable_cost_expr(TokenUsageLog.cost_cny)),
             func.coalesce(func.sum(_request_count_expr()), 0),
@@ -200,10 +201,10 @@ async def get_trend(
     total_t = 0
     total_c = 0.0
     for row in result.all():
-        d, tt, it, ot, c, r = row
+        d, tt, it, ct, ot, c, r = row
         points.append(TrendPoint(
             date=d.isoformat(), total_tokens=int(tt), input_tokens=int(it),
-            output_tokens=int(ot), cost_cny=round(float(c), 2), requests=int(r),
+            cached_tokens=int(ct), output_tokens=int(ot), cost_cny=round(float(c), 2), requests=int(r),
         ))
         total_t += int(tt)
         total_c += float(c)
@@ -524,7 +525,7 @@ async def get_logs(
             TokenUsageLog.id, User.name.label("user_name"),
             TokenUsageLog.model_name, TokenUsageLog.provider,
             TokenUsageLog.endpoint,
-            TokenUsageLog.input_tokens, TokenUsageLog.output_tokens,
+            TokenUsageLog.input_tokens, TokenUsageLog.cached_tokens, TokenUsageLog.output_tokens,
             TokenUsageLog.total_tokens, _billable_cost_expr(TokenUsageLog.cost_cny),
             TokenUsageLog.request_at,
         )
@@ -546,8 +547,8 @@ async def get_logs(
     items = [
         UsageLogItem(
             id=r[0], user_name=r[1] or "unknown", model_name=r[2], provider=r[3],
-            endpoint=r[4], input_tokens=r[5], output_tokens=r[6], total_tokens=r[7],
-            cost_cny=round(float(r[8]), 4), request_at=r[9],
+            endpoint=r[4], input_tokens=r[5], cached_tokens=r[6], output_tokens=r[7], total_tokens=r[8],
+            cost_cny=round(float(r[9]), 4), request_at=r[10],
         )
         for r in rows.all()
     ]

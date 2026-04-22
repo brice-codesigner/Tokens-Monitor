@@ -70,6 +70,7 @@ async def sync_newapi_logs():
                     provider=canonical_provider_key(_infer_provider(model_name)),
                     source="gateway",
                     input_tokens=input_tokens,
+                    cached_tokens=0,
                     output_tokens=output_tokens,
                     total_tokens=total_tokens,
                     cost_usd=cost_usd,

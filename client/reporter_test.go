@@ -62,6 +62,7 @@ func TestReporterFlushRecordedByServer(t *testing.T) {
 		Model:            "gpt-4o-mini",
 		Endpoint:         "/v1/chat/completions",
 		PromptTokens:     100,
+		CachedTokens:     20,
 		CompletionTokens: 50,
 		TotalTokens:      150,
 	})
@@ -84,6 +85,9 @@ func TestReporterFlushRecordedByServer(t *testing.T) {
 	rec := records[0]
 	if rec.TotalTokens != 150 || rec.Model != "gpt-4o-mini" || rec.Vendor != "openai" {
 		t.Fatalf("记录内容 %+v 不符合预期", rec)
+	}
+	if rec.CachedTokens != 20 {
+		t.Fatalf("cached_tokens=%d want 20", rec.CachedTokens)
 	}
 	if rec.UserName != "测试用户" || rec.UserID != "test-user" {
 		t.Fatalf("用户信息未填充: %+v", rec)
