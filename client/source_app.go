@@ -32,11 +32,20 @@ var userAgentPatterns = []sourceAppPattern{
 	{"jetbrains", "jetbrains"},
 	{"intellij", "jetbrains"},
 	{"claude-code/", "claude"},
+	{"claude-code", "claude"},
 	{"anthropic-cli/", "claude"},
+	{"anthropic-cli", "claude"},
 	{"codex/", "codex"},
 	{"opencode/", "opencode"},
 	// vscode last — many forks also contain "vscode" in their UA
 	{"vscode/", "vscode"},
+}
+
+func normalizeHeaderSignature(s string) string {
+	s = strings.ToLower(strings.TrimSpace(s))
+	s = strings.ReplaceAll(s, "_", "-")
+	s = strings.ReplaceAll(s, " ", "-")
+	return s
 }
 
 // inferSourceAppFromHeaders inspects HTTP request headers to identify which
@@ -44,7 +53,7 @@ var userAgentPatterns = []sourceAppPattern{
 func inferSourceAppFromHeaders(h http.Header) string {
 	// Priority 1: editor-version header (Copilot / GitHub API traffic)
 	if ev := h.Get("Editor-Version"); ev != "" {
-		evLower := strings.ToLower(ev)
+		evLower := normalizeHeaderSignature(ev)
 		for _, p := range editorVersionPatterns {
 			if strings.Contains(evLower, p.substr) {
 				return p.app
@@ -54,7 +63,7 @@ func inferSourceAppFromHeaders(h http.Header) string {
 
 	// Priority 2: User-Agent header
 	if ua := h.Get("User-Agent"); ua != "" {
-		uaLower := strings.ToLower(ua)
+		uaLower := normalizeHeaderSignature(ua)
 		for _, p := range userAgentPatterns {
 			if strings.Contains(uaLower, p.substr) {
 				return p.app

@@ -82,6 +82,27 @@ func TestInferSourceAppFromHeaders(t *testing.T) {
 			want: "claude",
 		},
 		{
+			name: "Claude Code with spaces",
+			header: http.Header{
+				"User-Agent": {"Claude Code/1.0.0"},
+			},
+			want: "claude",
+		},
+		{
+			name: "Claude Code desktop variant",
+			header: http.Header{
+				"User-Agent": {"Claude Code Desktop/1.0.0"},
+			},
+			want: "claude",
+		},
+		{
+			name: "Anthropic CLI with spaces",
+			header: http.Header{
+				"User-Agent": {"Anthropic CLI/1.0.0"},
+			},
+			want: "claude",
+		},
+		{
 			name: "Codex CLI",
 			header: http.Header{
 				"User-Agent": {"codex/0.1.0"},
